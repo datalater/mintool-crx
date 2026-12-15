@@ -1,7 +1,8 @@
 (() => {
   const api = mintoolDomHider;
   const config = api.config;
-  api.selectable = (element) => element instanceof HTMLElement && element.isConnected &&
+  // SVG(<svg>와 안쪽 path·g 등)도 고를 수 있습니다.
+  api.selectable = (element) => (element instanceof HTMLElement || element instanceof SVGElement) && element.isConnected &&
     element.getRootNode() === document && !element.matches(config.protectedSelector) &&
     !element.closest(`[${config.uiAttribute}]`) && !element.querySelector(`[${config.uiAttribute}]`);
 

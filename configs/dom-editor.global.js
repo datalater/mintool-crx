@@ -19,5 +19,6 @@ mintoolDomEditor.config = Object.freeze({
     Object.freeze({ id: "edit", label: "DOM 편집", featureKey: "domEraser", accent: "#d9480f" }),
   ]),
   // DOM 편집 탭에서 수정키 없이 누르는 단축키입니다. (입력 컨트롤 밖에서만)
-  shortcuts: Object.freeze({ remove: ["Delete", "Backspace"], hide: ["h"], style: ["s"] }),
+  // 복사는 ⌘C/Ctrl+C로도 됩니다.
+  shortcuts: Object.freeze({ remove: ["Delete", "Backspace"], hide: ["h"], style: ["s"], copy: ["c"] }),
 });

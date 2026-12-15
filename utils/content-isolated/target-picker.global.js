@@ -1,6 +1,8 @@
 // 화면에서 요소를 고르는 공통 선택 엔진입니다. (DOM 편집 모드의 두 탭이 함께 씀)
 // - 마우스 hover로 대상 선택, F2로 대상 고정
-// - DevTools Elements처럼 트리 전체 순회: ↑ 부모, ↓ 자식(다녀온 자식 우선, 없으면 첫 자식), ←/→ 이전/다음 형제
+// - 키보드로 트리 전체 순회: ↑ 부모, ↓ 자식(다녀온 자식 우선, 없으면 첫 자식), ←/→ 이전/다음 형제
+//   형제 줄 끝에서는 조상의 다음/이전 형제로 넘어가 막히지 않습니다.
+//   키보드·버튼으로 옮기면 대상이 자동 고정되어, 마우스가 살짝 움직여도 바뀌지 않습니다.
 // - shield: 페이지 위를 덮어 클릭을 가로채는 요소, host: 모드 UI 전체(hit-test에서 잠시 숨김)
 // - outline: 현재 대상 위치에 그리는 테두리
 // 동작(추가, 제거 등)과 패널 UI는 각 모드가 맡습니다.
@@ -53,7 +55,9 @@ function createTargetPicker({ shield, host, outline, selectable, isBlocked = () 
     host.style.display = "none";
     try {
       let element = document.elementFromPoint(x, y);
-      while (element && !(element instanceof HTMLElement)) element = element.parentElement;
+      while (element && !(element instanceof HTMLElement || element instanceof SVGElement)) element = element.parentElement;
+      // 아이콘 안쪽 path를 가리켜도 바깥 <svg>를 고릅니다. 안쪽은 ↓로 들어갑니다.
+      if (element instanceof SVGElement && !(element instanceof SVGSVGElement)) return element.closest("svg") || element;
       return element;
     } finally {
       host.style.removeProperty("display");
@@ -90,14 +94,19 @@ function createTargetPicker({ shield, host, outline, selectable, isBlocked = () 
   function selectParent() {
     if (!target || !selectable(target.parentElement)) return;
     innerTargets.push(target);
-    select(target.parentElement);
+    navigateTo(target.parentElement);
   }
 
   function selectChild() {
     const child = findChild();
     if (!child) return;
     if (child === innerTargets[innerTargets.length - 1]) innerTargets.pop();
-    select(child);
+    navigateTo(child);
+  }
+
+  function navigateTo(element) {
+    select(element);
+    if (!frozen) setFrozen(true);
   }
 
   /** ↑로 올라왔던 자식이 있으면 그쪽으로, 없으면 고를 수 있는 첫 자식으로 내려갑니다. */
@@ -113,14 +122,23 @@ function createTargetPicker({ shield, host, outline, selectable, isBlocked = () 
     const sibling = findSibling(direction);
     if (!sibling) return;
     innerTargets = [];
-    select(sibling);
+    navigateTo(sibling);
   }
 
+  /** 형제가 없으면 조상으로 올라가며 그 조상의 형제를 찾습니다. (문서 끝에서만 멈춤) */
   function findSibling(direction) {
+    for (let node = target; node && node !== document.documentElement; node = node.parentElement) {
+      const sibling = findSiblingOf(node, direction);
+      if (sibling) return sibling;
+    }
+    return null;
+  }
+
+  function findSiblingOf(node, direction) {
     const step = direction < 0 ? "previousElementSibling" : "nextElementSibling";
-    let node = target?.[step];
-    while (node && !selectable(node)) node = node[step];
-    return node || null;
+    let sibling = node[step];
+    while (sibling && !selectable(sibling)) sibling = sibling[step];
+    return sibling || null;
   }
 
   function setFrozen(value) {

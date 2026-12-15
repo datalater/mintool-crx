@@ -18,7 +18,6 @@
         #edit-entries li.empty { display:block;color:var(--muted);font-size:11px;padding:4px 0;border:none; }
         .edit-number { font-size:10px;font-weight:600;color:var(--muted); } .edit-kind { font-size:11px; }
         .edit-name { font:11px/1.4 monospace;white-space:nowrap;overflow:hidden;text-overflow:ellipsis; }
-        .edit-help { color:var(--muted);font-size:11px;margin:6px 0 0; }
       </style>
       <div class="body">
         <div class="edit-section">
@@ -33,15 +32,25 @@
             <button id="edit-lock" class="ghost" aria-pressed="false" title="대상 고정 (F2)">고정</button>
           </div>
           <div class="edit-actions">
-            <button id="edit-remove" title="DOM에서 제거 (Delete)">제거 <kbd>Del</kbd></button>
-            <button id="edit-hide" title="display:none으로 숨김 (H)">숨김 <kbd>H</kbd></button>
-            <button id="edit-style" title="스타일 편집기 열기 (S)">스타일 <kbd>S</kbd></button>
+            <button id="edit-remove" title="요소를 지웁니다. (Delete)">제거 <kbd>Del</kbd></button>
+            <button id="edit-hide" title="요소를 가립니다. (H)">숨김 <kbd>H</kbd></button>
+            <button id="edit-style" title="스타일 편집기를 엽니다. (S)">스타일 <kbd>S</kbd></button>
+            <button id="edit-copy" title="HTML과 스타일을 함께 복사합니다. (C, ⌘C)">복사 <kbd>C</kbd></button>
           </div>
         </div>
         <div class="edit-section">
           <div class="section-label"><span>작업 <span id="edit-count">0</span></span></div>
           <ul id="edit-entries"></ul>
-          <p class="edit-help">클릭하면 대상 고정 · F2 고정 해제 · ↑/↓ 부모/자식 · ←/→ 형제 · Esc 닫기<br>닫아도 작업은 유지되고, 새로고침하면 원래대로 돌아옵니다.</p>
+          <div class="utilities">
+            <details><summary>도움말</summary>
+              <ul class="help-list">
+                <li>클릭하면 고정되고, 버튼이나 단축키로 편집합니다.</li>
+                <li>복사한 내용은 CodePen에 붙여 넣으면 스타일까지 들어갑니다.</li>
+                <li>새로고침하면 모두 원래대로 돌아옵니다.</li>
+              </ul>
+              <p class="keys">↑↓ 부모·자식 · ←→ 형제 · F2 고정 · Esc 닫기</p>
+            </details>
+          </div>
         </div>
       </div>
       <footer class="footer">
@@ -62,7 +71,8 @@
       showSelection({ target, canParent, canChild, canPrev, canNext, canHide, canStyle }) {
         const description = target ? api.describeElement(target) : "";
         if (target) get("current").replaceChildren(api.renderElementLabel(target));
-        else get("current").textContent = "요소 위로 마우스를 옮기세요.";
+        else get("current").textContent = "요소를 가리키세요.";
+        get("current").dataset.empty = String(!target);
         get("current").title = description;
         get("parent").disabled = !canParent;
         get("child").disabled = !canChild;
@@ -71,6 +81,7 @@
         get("remove").disabled = !description;
         get("hide").disabled = !description || !canHide;
         get("style").disabled = !description || !canStyle;
+        get("copy").disabled = !description;
       },
       showEntries(entries, onUndo) {
         get("count").textContent = String(entries.length);
@@ -92,7 +103,7 @@
     const kind = document.createElement("span"); kind.className = "edit-kind"; kind.textContent = entry.label;
     const name = document.createElement("code"); name.className = "edit-name"; name.textContent = entry.description; name.title = entry.description;
     const undo = document.createElement("button"); undo.className = "icon ghost"; undo.textContent = "↶";
-    undo.title = "되돌리기"; undo.setAttribute("aria-label", `#${entry.number} 되돌리기`);
+    undo.title = "되돌립니다."; undo.setAttribute("aria-label", `#${entry.number} 되돌리기`);
     undo.addEventListener("click", () => onUndo(entry.id));
     item.append(number, kind, name, undo);
     return item;

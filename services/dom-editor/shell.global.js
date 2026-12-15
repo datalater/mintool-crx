@@ -46,6 +46,12 @@
     .target-label:empty { display:none; }
     .target-label[data-below=true] { bottom:auto;top:100%;margin:3px 0 0; }
     .el-tag { color:#881280; } .el-id { color:#b35900; } .el-class { color:#1a1aa6; } .el-size { color:#667085;margin-left:6px; }
+    .utilities { display:flex;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:6px;margin-top:6px; }
+    details { min-width:0;font-size:var(--small);color:var(--muted); }
+    details[open] { width:100%; } summary { cursor:pointer;min-height:24px;line-height:24px; }
+    .help-list { margin:2px 0 6px;padding-left:16px; } .help-list li { margin:2px 0; }
+    .keys { margin:4px 0;color:var(--ink); }
+    code[data-empty=true] { font-family:inherit;color:var(--muted); }
     .collapsed-meta { font-size:10px;color:var(--muted); }
     .sr-only { position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%); }
   `;
@@ -103,7 +109,7 @@
     });
 
     get("tab").replaceChildren(...tabs.map(createTabOption));
-    get("tab").addEventListener("change", () => onTabChange(get("tab").value));
+    get("tab").addEventListener("change", () => { onTabChange(get("tab").value); focusPage(); });
     get("shell-close").addEventListener("click", onClose);
     get("collapse").addEventListener("click", toggleCollapse);
     // 패널 조작이 페이지 클릭 핸들러로 새지 않게 막습니다.
@@ -111,8 +117,13 @@
       host.addEventListener(type, (event) => event.stopPropagation());
     }
 
+    /** 셀렉트박스를 고른 뒤 화살표가 셀렉트박스 값 대신 DOM 순회로 가도록 포커스를 페이지로 돌립니다. */
+    function focusPage() {
+      root.querySelector(".shield").focus({ preventScroll: true });
+    }
+
     return {
-      host, root, get, isDragging: () => dragging,
+      host, root, get, focusPage, isDragging: () => dragging,
       shield: root.querySelector(".shield"), outline: root.querySelector(".outline"), views: get("views"),
       setTab(tabId) {
         const tab = tabs.find((item) => item.id === tabId);

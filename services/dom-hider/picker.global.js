@@ -17,17 +17,18 @@
     let saving = false;
     let active = false;
 
-    listen(ui.get("match"), "change", () => { optionIndex = Number(ui.get("match").value); render(); });
+    listen(ui.get("match"), "change", () => { optionIndex = Number(ui.get("match").value); render(); shell.focusPage(); });
     listen(ui.get("scope"), "change", () => {
       candidates.filter((rule) => !expected.some((original) => original.id === rule.id))
         .forEach((rule) => { rule.page = ui.get("scope").value === "site" ? null : api.pageKey(startUrl); });
-      renderRows(); render();
+      renderRows(); render(); shell.focusPage();
     });
     listen(ui.get("parent"), "click", picker.selectParent);
     listen(ui.get("child"), "click", picker.selectChild);
     listen(ui.get("prev"), "click", () => picker.selectSibling(-1));
     listen(ui.get("next"), "click", () => picker.selectSibling(1));
-    listen(ui.get("add"), "click", addCandidate);
+    listen(ui.get("add"), "click", () => addCandidate());
+    listen(ui.get("clear-all"), "click", removeAllCandidates);
     listen(ui.get("lock"), "click", toggleFreeze);
     listen(ui.get("cancel"), "click", requestClose);
     listen(ui.get("save"), "click", save);
@@ -70,13 +71,16 @@
         picker.setFrozen(false);
         picker.pickAt(event.clientX, event.clientY);
       }
-      addCandidate();
+      // 페이지 클릭은 토글입니다. 이미 후보(주황)인 곳을 다시 클릭하면 그 후보를 뺍니다.
+      addCandidate({ toggle: true });
+      // 키보드로 고정했던 대상을 담았으면 고정을 풀어 다시 마우스로 고르게 합니다.
+      if (picker.frozen) picker.setFrozen(false);
     }
 
     function handleKey(event) {
       if (saving) return false;
       const handled = picker.handleKey(event, { inControl: isEventInFormControl(event, shell.root) });
-      if (handled && event.key === "F2") ui.status(picker.frozen ? "대상 고정됨" : "마우스로 대상 선택");
+      if (handled && event.key === "F2") ui.status(picker.frozen ? "고정했습니다." : "고정을 풀었습니다.");
       return handled;
     }
 
@@ -91,7 +95,7 @@
 
     function toggleFreeze() {
       picker.toggleFreeze();
-      ui.status(picker.frozen ? "대상 고정됨" : "마우스로 대상 선택");
+      ui.status(picker.frozen ? "고정했습니다." : "고정을 풀었습니다.");
     }
 
     function render() {
@@ -114,17 +118,18 @@
       if (activeId) ui.focusCandidate(activeId);
     }
 
-    function addCandidate() {
+    function addCandidate({ toggle = false } = {}) {
       if (saving || !options[optionIndex]) return;
       const { selector } = options[optionIndex];
       const matches = api.resolveSelector(selector);
-      if (!matches?.length) { ui.status("대상이 변경됐습니다. 다시 선택하세요.", { error: true }); return; }
+      if (!matches?.length) { ui.status("대상이 바뀌었습니다. 다시 고르세요.", { error: true }); return; }
       const existing = candidates.find((rule) => rule.selector === selector || (rule.enabled &&
         matches.every((element) => (api.resolveSelector(rule.selector) || []).some((other) => other === element || other.contains(element)))));
+      if (existing && toggle) { dropCandidate(existing); return; }
       if (existing) {
         activeId = existing.id; renderRows();
         shell.setOutlineBadge(`#${existing.number}`);
-        ui.status(`#${existing.number}에 이미 포함됨`); return;
+        ui.status(`이미 후보 ${existing.number}번에 있습니다.`); return;
       }
       const rule = {
         id: `rule-${crypto.getRandomValues(new Uint32Array(4)).join("-")}`,
@@ -134,7 +139,16 @@
       candidates.push(rule); activeId = rule.id;
       renderRows(); render();
       shell.setOutlineBadge(`#${rule.number}`);
-      ui.status(`#${rule.number} 추가 · ${matches.length}개`);
+      ui.status(`후보 ${rule.number}번을 담았습니다. (${matches.length}개)`);
+    }
+
+    /** 클릭 토글로 후보를 뺍니다. 대상은 그대로 두어 다시 클릭하면 바로 다시 담깁니다. */
+    function dropCandidate(rule) {
+      candidates = candidates.filter((item) => item !== rule);
+      if (activeId === rule.id) activeId = null;
+      shell.setOutlineBadge("");
+      renderRows(); render();
+      ui.status(`후보 ${rule.number}번을 뺐습니다.`);
     }
 
     function clearHover() {
@@ -142,11 +156,21 @@
       ui.showOptions([], 0); ui.showElement(null); shell.setOutlineBadge("");
     }
 
+    function removeAllCandidates() {
+      if (saving || !candidates.length) return;
+      const count = candidates.length;
+      candidates = [];
+      activeId = null;
+      clearHover(); renderRows(); render();
+      ui.status(`후보 ${count}개를 지웠습니다. 취소하면 되돌아옵니다.`);
+      shell.focusPage();
+    }
+
     function removeCandidate(id) {
       candidates = candidates.filter((rule) => rule.id !== id);
       if (activeId === id) activeId = null;
       clearHover(); renderRows(); render();
-      ui.status("초안에서 삭제 · 저장 전까지 취소 가능");
+      ui.status("후보를 지웠습니다. 취소하면 되돌아옵니다.");
     }
 
     function changeCandidate(id, patch) {
@@ -155,7 +179,7 @@
       activeId = id;
       clearHover(); renderRows(); render();
       const invalid = api.resolveSelector(rule.selector) === null;
-      ui.status(invalid ? "유효하지 않거나 보호 영역을 포함하는 selector입니다." : `#${rule.number} 수정`, { error: invalid });
+      ui.status(invalid ? "selector가 올바르지 않거나 고를 수 없는 영역입니다." : `후보 ${rule.number}번을 고쳤습니다.`, { error: invalid });
     }
 
     function locateCandidate(id) {
@@ -167,14 +191,14 @@
       picker.setTarget(target); ui.showElement(target);
       renderRows(); render();
       shell.setOutlineBadge(`#${rule.number}`);
-      ui.status(target ? `#${rule.number} 위치 · ${matches.length}개 중 첫 영역` : `#${rule.number}: 표시할 영역 없음`);
+      ui.status(target ? `후보 ${rule.number}번 위치입니다. (${matches.length}개 중 첫 번째)` : `후보 ${rule.number}번은 화면에 보이는 영역이 없습니다.`);
     }
 
     async function save() {
       if (saving || api.ruleSnapshot(candidates) === api.ruleSnapshot(expected)) return;
-      if (location.href !== startUrl) { ui.status("페이지가 바뀌었습니다. 취소 후 다시 선택하세요.", { error: true }); return; }
+      if (location.href !== startUrl) { ui.status("페이지가 바뀌었습니다. 닫고 다시 여세요.", { error: true }); return; }
       if (candidates.some((rule) => api.resolveSelector(rule.selector) === null)) {
-        ui.status("유효하지 않은 selector를 수정하거나 제거하세요.", { error: true }); return;
+        ui.status("올바르지 않은 selector를 고치거나 지우세요.", { error: true }); return;
       }
       saving = true; ui.busy(true); ui.status("저장 중…");
       let saved = false;
@@ -189,7 +213,7 @@
       } catch (error) {
         if (saved) { requestClose(); console.warn("[MinTool] 저장은 완료됐습니다. 재적용하려면 새로고침하세요.", error); return; }
         saving = false; ui.busy(false); renderRows(); render();
-        ui.status(`저장하지 못했습니다: ${error.message}`, { error: true });
+        ui.status(`저장하지 못했습니다. ${error.message}`, { error: true });
       }
     }
 

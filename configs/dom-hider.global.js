@@ -27,6 +27,7 @@ mintoolDomHider.config = Object.freeze({
   maxAttributeLength: 120,
   pathDepth: 20,
   panelZIndex: 2147483647,
-  protectedSelector: "html, body, head, main, article, script, style, link, meta, title, noscript, template",
+  // 고를 수 없는 요소입니다. main·article 같은 큰 영역은 고를 수 있습니다. (잘못 담으면 사용자가 취소)
+  protectedSelector: "html, body, head, script, style, link, meta, title, noscript, template",
   groupAttributes: ["data-ad-slot", "data-ad-unit", "data-ad-client", "data-ad-type", "data-sponsored"],
 });

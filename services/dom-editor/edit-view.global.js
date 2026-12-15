@@ -17,6 +17,7 @@
     listen(ui.get("remove"), "click", () => applyAction("remove"));
     listen(ui.get("hide"), "click", () => applyAction("hide"));
     listen(ui.get("style"), "click", openStyle);
+    listen(ui.get("copy"), "click", copyTarget);
     listen(ui.get("undo-all"), "click", undoAll);
     listen(ui.get("done"), "click", requestClose);
     renderEntries();
@@ -50,11 +51,15 @@
     function handleKey(event) {
       const inControl = isEventInFormControl(event, shell.root);
       if (picker.handleKey(event, { inControl })) return true;
-      if (inControl || event.metaKey || event.ctrlKey || event.altKey) return false;
+      if (inControl || event.altKey) return false;
+      const withCommand = event.metaKey || event.ctrlKey;
       const action = findShortcutAction(event.key);
-      if (!action) return false;
+      // ⌘C/Ctrl+C는 복사로 받고, 다른 수정키 조합은 페이지·브라우저에 넘깁니다.
+      if (!action || (withCommand && action !== "copy")) return false;
       stop(event);
-      action === "style" ? openStyle() : applyAction(action);
+      if (action === "style") openStyle();
+      else if (action === "copy") copyTarget();
+      else applyAction(action);
       return true;
     }
 
@@ -71,7 +76,7 @@
       const entry = history.apply(action, target);
       picker.clear();
       picker.setFrozen(false);
-      ui.status(`#${entry.number} ${entry.label}: ${entry.description}`);
+      ui.status(action === "remove" ? "제거했습니다." : "숨겼습니다.");
       renderEntries();
       render();
     }
@@ -79,6 +84,23 @@
     function openStyle() {
       const target = picker.target;
       if (target?.isConnected) openStyleEditor(target);
+    }
+
+    async function copyTarget() {
+      const target = picker.target;
+      if (!target?.isConnected) return;
+      ui.status("복사 중…");
+      try {
+        const result = await api.copyElement(target);
+        ui.status(`${result.kind}로 복사했습니다. (${formatSize(result.size)})`);
+      } catch (error) {
+        ui.status(`복사하지 못했습니다. ${error.message}`, { error: true });
+      }
+      shell.focusPage();
+    }
+
+    function formatSize(length) {
+      return length < 1024 ? `${length}자` : `${(length / 1024).toFixed(1)}KB`;
     }
 
     function undoEntry(id) {

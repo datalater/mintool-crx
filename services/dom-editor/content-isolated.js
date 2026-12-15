@@ -124,10 +124,10 @@
     }
 
     /** 우클릭한 요소를 미리 골라 둡니다. 고정하지 않으므로 마우스를 움직이면 바로 다른 요소로 바뀝니다. */
-    function focusOn(element, statusText = "우클릭한 요소를 골랐습니다. 마우스를 움직이면 바뀌고, F2로 고정합니다.") {
+    function focusOn(element, statusText = "우클릭한 요소를 골랐습니다.") {
       picker.setFrozen(false);
       if (!hider.selectable(element)) {
-        if (element) active.status("고를 수 없는 요소입니다. 마우스로 고르세요.");
+        if (element) active.status("고를 수 없는 요소입니다. 다른 요소를 가리키세요.");
         return;
       }
       picker.select(element);

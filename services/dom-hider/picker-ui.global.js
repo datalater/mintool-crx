@@ -15,11 +15,12 @@
         #match { width:100%;padding:4px 6px;font:11px/1.4 monospace; }
         #match-count { color:var(--ink);font-size:12px; }
         .candidate-heading { display:flex;gap:5px;align-items:center;padding:4px 0;font-size:var(--small); }
+        #clear-all { font-size:var(--small);min-height:22px;padding:1px 6px; }
         #count { color:var(--muted);font-variant-numeric:tabular-nums; }
         #candidates { list-style:none;margin:0;padding:0;max-height:240px;overflow:auto; }
         #candidates li { border-bottom:1px solid var(--line);border-left:2px solid transparent; }
         #candidates li[data-active=true] { border-left-color:var(--accent);background:#f1f5ff; }
-        .summary-row { display:grid;grid-template-columns:22px 22px minmax(0,1fr) auto 24px 24px;gap:3px;align-items:center;min-height:34px;padding:3px 2px; }
+        .summary-row { display:grid;grid-template-columns:22px 22px minmax(0,1fr) auto 24px 24px 24px;gap:3px;align-items:center;min-height:34px;padding:3px 2px; }
         .summary-row .icon { width:24px;min-width:24px;min-height:24px; }
         .toggle { display:grid;place-items:center;width:22px;min-height:26px; }
         input[type=checkbox] { margin:0;accent-color:var(--accent);width:12px;height:12px; }
@@ -34,9 +35,6 @@
         .detail-row select { min-width:0;flex:1;font-size:11px; }
         .detail-row button { font-size:11px; }
         .delete:hover:not(:disabled) { color:#b42318; }
-        .utilities { display:flex;gap:12px;flex-wrap:wrap;border-top:1px solid var(--line);padding-top:6px;margin-top:6px; }
-        details { min-width:0;font-size:var(--small);color:var(--muted); }
-        details[open] { width:100%; } summary { cursor:pointer;min-height:24px;line-height:24px; }
         #scope { width:100%;font-size:11px;margin-top:4px; }
         pre { font:10px/1.5 monospace;max-height:160px;overflow:auto;white-space:pre-wrap;overflow-wrap:anywhere;background:#f6f7fa;padding:6px; }
         #draft-state { margin-right:auto;font-size:var(--small);color:var(--muted); }
@@ -57,16 +55,20 @@
             <button id="add" class="icon" aria-label="후보에 추가" title="후보에 추가">+</button>
           </div>
         </div>
-        <div class="candidate-heading">후보 <span id="count">0</span></div>
+        <div class="candidate-heading">후보 <span id="count">0</span><span class="spacer"></span><button id="clear-all" class="ghost delete" title="후보를 모두 지웁니다. 취소하면 되돌아옵니다.">전체 삭제</button></div>
         <ul id="candidates"></ul>
         <div class="utilities">
           <details id="help"><summary>도움말·설정</summary>
-            <p>반투명 영역이 숨김 미리보기입니다. 클릭하면 후보에 추가되고, 저장하면 다음 방문에도 숨겨집니다.</p>
-            <p>F2 고정 · ↑/↓ 부모/자식 · ←/→ 이전/다음 형제 · Esc 닫기<br>번호로 후보와 영역을 연결합니다. ⌖는 위치 보기, ▸는 편집입니다.</p>
+            <ul class="help-list">
+              <li>클릭하면 후보에 담고, 다시 클릭하면 뺍니다.</li>
+              <li>주황은 후보, 파랑은 지금 고른 범위입니다.</li>
+              <li>저장해야 다음 방문에도 숨겨집니다.</li>
+              <li>같은 클래스라도 모두 광고는 아닐 수 있습니다.</li>
+            </ul>
+            <p class="keys">↑↓ 부모·자식 · ←→ 형제 · F2 고정 · Esc 닫기</p>
             <label>새 후보 범위<select id="scope" aria-label="새 후보 적용 범위"><option value="page">이 페이지</option><option value="site">사이트 전체</option></select></label>
-            <p>현재 페이지·사이트 공통 규칙을 편집합니다. 수정은 저장 전까지 초안이고, 다른 탭으로 바꿔도 유지됩니다. 같은 클래스가 광고임을 보장하지 않으므로 적용 범위를 확인하세요.</p>
           </details>
-          <details id="storage-preview"><summary>저장소</summary><p>chrome.storage.local · 저장된 숨김 규칙만 표시합니다. 미저장 초안은 제외합니다.</p><pre id="storage-json"></pre></details>
+          <details id="storage-preview"><summary>저장소</summary><p>저장된 규칙만 보여줍니다.</p><pre id="storage-json"></pre></details>
         </div>
       </div>
       <footer id="footer" class="footer">
@@ -84,16 +86,17 @@
         get("draft-state").dataset.dirty = String(dirty);
       },
       showCurrent(option) {
-        get("selector").textContent = option?.selector || "요소 위로 마우스를 옮기세요.";
+        get("selector").textContent = option?.selector || "요소를 가리키세요.";
         get("match-count").textContent = option ? `${option.count}개` : "—";
         shell.setMeta(`후보 ${get("count").textContent}`);
       },
       showElement(element) {
         if (element) get("current-element").replaceChildren(mintoolDomEditor.renderElementLabel(element));
-        else get("current-element").textContent = "요소 위로 마우스를 옮기세요.";
+        else get("current-element").textContent = "요소를 가리키세요.";
+        get("current-element").dataset.empty = String(!element);
       },
       showOptions(options, index) {
-        const values = options.length ? options : [{ selector: "요소를 가리키세요", label: "", count: 0 }];
+        const values = options.length ? options : [{ selector: "요소를 가리키세요.", label: "", count: 0 }];
         get("match").replaceChildren(...values.map((option, i) => {
           const node = document.createElement("option"); node.value = String(i);
           node.textContent = options.length ? `${option.selector} · ${option.count}개` : option.selector;
@@ -106,6 +109,7 @@
         const focused = root.activeElement, focusedId = focused?.closest("li")?.dataset.id, field = focused?.dataset.field;
         for (const id of expanded) if (!candidates.some((candidate) => candidate.id === id)) expanded.delete(id);
         get("count").textContent = String(candidates.length);
+        get("clear-all").disabled = busy || !candidates.length;
         get("candidates").replaceChildren(...candidates.map((candidate) => createCandidateRow(candidate, actions, candidate.id === activeId)));
         if (focusedId && field) findRow(focusedId)?.querySelector(`[data-field="${field}"]`)?.focus({ preventScroll: true });
       },
@@ -138,10 +142,10 @@
       const enabled = document.createElement("input"); enabled.type = "checkbox"; enabled.checked = candidate.enabled; enabled.dataset.field = "enabled";
       enabled.setAttribute("aria-label", `후보 ${candidate.number} 사용`);
       enabled.addEventListener("change", () => actions.change(candidate.id, { enabled: enabled.checked })); enabledLabel.append(enabled);
-      const number = document.createElement("strong"); number.className = "number"; number.textContent = `#${candidate.number}`; number.title = active ? "최근 선택" : "후보 번호";
+      const number = document.createElement("strong"); number.className = "number"; number.textContent = `#${candidate.number}`; number.title = active ? "방금 고른 후보" : "후보 번호";
       const name = document.createElement("code"); name.className = "name"; name.textContent = candidate.selector; name.title = candidate.selector;
       const count = document.createElement("span"); count.className = "matches";
-      const matches = api.resolveSelector(candidate.selector); count.textContent = matches === null ? "!" : String(matches.length); count.title = matches === null ? "잘못된 selector" : `${matches.length}개 매칭`;
+      const matches = api.resolveSelector(candidate.selector); count.textContent = matches === null ? "!" : String(matches.length); count.title = matches === null ? "selector가 올바르지 않습니다." : `${matches.length}개 일치`;
       const locate = document.createElement("button"); locate.className = "icon ghost"; locate.textContent = "⌖"; locate.dataset.action = "locate";
       locate.title = "위치 보기"; locate.setAttribute("aria-label", `후보 ${candidate.number} 위치 보기`); locate.addEventListener("click", () => actions.locate(candidate.id));
       const more = document.createElement("button"); more.className = "icon ghost"; more.dataset.action = "expand";
@@ -161,10 +165,12 @@
       const scope = document.createElement("select"); scope.dataset.field = "scope"; scope.setAttribute("aria-label", `후보 ${candidate.number} 적용 범위`);
       for (const [value, text] of [["page", "이 페이지"], ["site", "사이트 전체"]]) { const option = document.createElement("option"); option.value = value; option.textContent = text; scope.append(option); }
       scope.value = candidate.page === null ? "site" : "page"; scope.addEventListener("change", () => actions.change(candidate.id, { scope: scope.value }));
-      const remove = document.createElement("button"); remove.textContent = "삭제"; remove.className = "ghost delete"; remove.dataset.action = "remove";
+      // 삭제는 펼치지 않아도 줄 끝에서 바로 누를 수 있습니다.
+      const remove = document.createElement("button"); remove.textContent = "×"; remove.className = "icon ghost delete"; remove.dataset.action = "remove";
+      remove.title = "삭제"; remove.setAttribute("aria-label", `후보 ${candidate.number} 삭제`);
       remove.addEventListener("click", () => actions.remove(candidate.id));
-      row.append(scope, remove); details.append(selector, row);
-      summary.append(enabledLabel, number, name, count, locate, more); item.append(summary, details);
+      row.append(scope); details.append(selector, row);
+      summary.append(enabledLabel, number, name, count, locate, more, remove); item.append(summary, details);
       return item;
     }
   };

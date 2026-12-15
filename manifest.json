@@ -83,6 +83,7 @@
         "services/dom-editor/shell.global.js",
         "services/dom-editor/history.global.js",
         "services/dom-editor/edit-view-ui.global.js",
+        "services/dom-editor/copy.global.js",
         "services/dom-editor/edit-view.global.js",
         "services/dom-hider/rules.global.js",
         "services/dom-hider/selector.global.js",
