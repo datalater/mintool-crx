@@ -8,6 +8,8 @@ const FEATURE_DEFS = [
   { key: 'domCoverer', label: 'DOM 가리기', description: '우클릭한 요소를 같은 위치/크기의 오버레이로 덮어서 가리기', group: 'global' },
   { key: 'domStyleEditor', label: 'DOM 스타일 편집', description: '우클릭 메뉴로 요소 스타일 편집', group: 'global' },
   { key: 'virtualFullscreen', label: '창 내부 전체화면', description: '전체 화면을 창 내부로 제한하기', group: 'global' },
+  { key: 'pageUnblock', label: '우클릭·복사 차단 해제', description: '우클릭 메뉴로 현재 페이지의 우클릭·선택·드래그·복사 차단 해제 (Shift+우클릭은 항상 동작)', group: 'global' },
+  { key: 'designMode', label: '디자인 모드', description: '우클릭 메뉴로 document.designMode on/off 토글', group: 'global' },
   {
     key: 'corsBypass',
     label: 'CORS Bypass',

@@ -27,6 +27,19 @@ function loadBookmarklets() {
   return context.MINTOOL_BOOKMARKLETS;
 }
 
+function loadToggleStates() {
+  const source = readText("services/bookmarklets/toggle-state.global.js");
+  const context = {};
+
+  vm.createContext(context);
+  vm.runInContext(
+    `${source}\nthis.STATES = MINTOOL_BOOKMARKLET_TOGGLE_STATES;`,
+    context,
+  );
+
+  return context.STATES;
+}
+
 function testManifestAllowsScriptExecution() {
   const manifest = readJson("manifest.json");
 
@@ -52,7 +65,7 @@ function testBackgroundLoadsAndWiresBookmarklets() {
   assert.match(background, /chrome\.scripting\.executeScript/);
   assert.match(
     background,
-    /files:\s*\[\s*"utils\/content-isolated\/popup\.global\.js",\s*"services\/bookmarklets\/view-grid\.global\.js",\s*"services\/bookmarklets\/registry\.global\.js",\s*\]/,
+    /files:\s*\[\s*"utils\/content-isolated\/popup\.global\.js",\s*"services\/bookmarklets\/toggle-state\.global\.js",\s*"services\/bookmarklets\/view-grid\.global\.js",\s*"services\/bookmarklets\/registry\.global\.js",\s*\]/,
   );
   assert.match(background, /args:\s*\[bookmarklet\.id\]/);
 }
@@ -61,13 +74,21 @@ function testRegistryExposesBookmarklets() {
   const source = readText("services/bookmarklets/registry.global.js");
   const viewGridSource = readText("services/bookmarklets/view-grid.global.js");
   const bookmarklets = loadBookmarklets();
+  const toggleStates = loadToggleStates();
   const ids = bookmarklets.map((bookmarklet) => bookmarklet.id);
 
   assert.match(source, /var\s+MINTOOL_BOOKMARKLETS\s*=/);
   assert.match(source, /MINTOOL_VIEW_GRID_BOOKMARKLETS/);
   assert.match(viewGridSource, /var\s+MINTOOL_VIEW_GRID_BOOKMARKLETS\s*=/);
   assert.ok(ids.includes("outline"));
-  assert.ok(ids.includes("outline-clear"));
+  assert.ok(!ids.includes("outline-clear"), "outline should be a toggle");
+  assert.ok(!ids.includes("find-overflow-clear"), "find-overflow should be a toggle");
+  bookmarklets
+    .filter((bookmarklet) => bookmarklet.toggle)
+    .forEach((bookmarklet) => {
+      assert.equal(typeof bookmarklet.clear, "function");
+      assert.equal(typeof toggleStates[bookmarklet.id], "function");
+    });
   assert.ok(ids.includes("view-grid"));
   assert.ok(ids.includes("view-grid-clear"));
   assert.equal(new Set(ids).size, ids.length, "bookmarklet IDs should be unique");

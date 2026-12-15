@@ -2,6 +2,7 @@ var MINTOOL_BOOKMARKLETS = Object.freeze([
     {
       id: "outline",
       title: "outline",
+      toggle: true,
       run: function outlineBookmarklet() {
         const styleId = "outline-style";
 
@@ -33,11 +34,7 @@ var MINTOOL_BOOKMARKLETS = Object.freeze([
           if (el.shadowRoot) injectStyle(el.shadowRoot);
         }
       },
-    },
-    {
-      id: "outline-clear",
-      title: "outline-clear",
-      run: function outlineClearBookmarklet() {
+      clear: function outlineClearBookmarklet() {
         const styleId = "outline-style";
 
         function removeStyle(root) {
@@ -62,6 +59,7 @@ var MINTOOL_BOOKMARKLETS = Object.freeze([
     {
       id: "find-overflow",
       title: "find-overflow",
+      toggle: true,
       run: function findOverflow() {
         var d = document;
 
@@ -102,11 +100,7 @@ var MINTOOL_BOOKMARKLETS = Object.freeze([
           }
         }
       },
-    },
-    {
-      id: "find-overflow-clear",
-      title: "find-overflow-clear",
-      run: function findOverflowClear() {
+      clear: function findOverflowClear() {
         var d = document;
 
         var valueAttr = "data-mintool-original-outline-value";

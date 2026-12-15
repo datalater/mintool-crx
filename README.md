@@ -194,6 +194,8 @@ await chrome.scripting.executeScript({
 }
 ```
 
+켜기/끄기가 있는 북마클릿은 `toggle: true`와 `clear()`를 추가하고, `services/bookmarklets/toggle-state.global.js`의 `MINTOOL_BOOKMARKLET_TOGGLE_STATES`에 같은 id로 "현재 켜져 있는지" 판별 함수를 등록한다. 그러면 메뉴가 체크박스로 만들어지고, 우클릭할 때 `services/context-menu-state/content-isolated.js`가 상태를 보고해 체크 표시가 맞춰지며, 클릭하면 상태에 따라 `run()`/`clear()` 중 하나가 실행된다.
+
 `run()` 안에서는 `document`를 사용할 수 있지만, registry 파일의 top-level에서는 사용할 수 없다. Popup처럼 여러 북마클릿이 재사용하는 DOM 유틸은 `utils/content-isolated/popup.global.js`에 추가하고 `MINTOOL_CONTENT_POPUP.show(...)`처럼 호출한다.
 
 ## 릴리스

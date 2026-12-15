@@ -1,8 +1,10 @@
 importScripts(
+  "services/bookmarklets/toggle-state.global.js",
   "services/bookmarklets/view-grid.global.js",
   "services/bookmarklets/registry.global.js",
   "services/cors-bypass/rules.global.js",
   "configs/dom-hider.global.js",
+  "configs/unblock.global.js",
   "services/dom-hider/rules.global.js",
   "services/dom-hider/storage.background.js",
 );
@@ -15,6 +17,7 @@ const MENU_IDS = {
   COVER_DOM: "cover-dom",
   EDIT_STYLE: "edit-style",
   VIRTUAL_FULLSCREEN: "virtual-fullscreen",
+  DESIGN_MODE: "design-mode",
   UNDO_DOM: "undo-dom",
 };
 
@@ -49,6 +52,7 @@ chrome.runtime.onInstalled.addListener(() => {
       parentId: MENU_IDS.BOOKMARKLETS_PARENT,
       title: bookmarklet.title,
       contexts: ["all"],
+      ...(bookmarklet.toggle ? { type: "checkbox", checked: false } : {}),
     });
   });
 
@@ -96,6 +100,26 @@ chrome.runtime.onInstalled.addListener(() => {
   });
 
   chrome.contextMenus.create({
+    id: MENU_IDS.DESIGN_MODE,
+    parentId: MENU_IDS.PARENT,
+    title: "디자인 모드 (designMode)",
+    type: "checkbox",
+    checked: false,
+    contexts: ["all"],
+    documentUrlPatterns: ["http://*/*", "https://*/*", "file:///*"],
+  });
+
+  chrome.contextMenus.create({
+    id: MINTOOL_UNBLOCK_CONFIG.menuId,
+    parentId: MENU_IDS.PARENT,
+    title: "우클릭·선택·복사 차단 해제 (이 페이지)",
+    type: "checkbox",
+    checked: false,
+    contexts: ["all"],
+    documentUrlPatterns: ["http://*/*", "https://*/*", "file:///*"],
+  });
+
+  chrome.contextMenus.create({
     id: MENU_IDS.UNDO_DOM,
     parentId: MENU_IDS.PARENT,
     title: "복원하기 (없음)",
@@ -111,6 +135,8 @@ const MENU_FEATURE_MAP = {
   [MENU_IDS.COVER_DOM]: "domCoverer",
   [MENU_IDS.EDIT_STYLE]: "domStyleEditor",
   [MENU_IDS.VIRTUAL_FULLSCREEN]: "virtualFullscreen",
+  [MENU_IDS.DESIGN_MODE]: "designMode",
+  [MINTOOL_UNBLOCK_CONFIG.menuId]: MINTOOL_UNBLOCK_CONFIG.featureKey,
 };
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
@@ -161,6 +187,16 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     return;
   }
 
+  if (info.menuItemId === MENU_IDS.DESIGN_MODE) {
+    await toggleDesignMode(tab.id, info.frameId);
+    return;
+  }
+
+  if (info.menuItemId === MINTOOL_UNBLOCK_CONFIG.menuId) {
+    await togglePageUnblock(tab.id, info.frameId);
+    return;
+  }
+
   const bookmarklet = getBookmarkletByMenuId(info.menuItemId);
   if (bookmarklet) {
     await runBookmarklet(tab, bookmarklet, info.frameId);
@@ -194,6 +230,13 @@ chrome.runtime.onMessage.addListener((message, sender) => {
         : "복원하기 (없음)",
       enabled: !!message.description,
     });
+    return;
+  }
+
+  if (message.type === "CONTEXT_MENU_STATE") {
+    updateDesignModeMenu(message.designMode);
+    updatePageUnblockMenu(message.pageUnblock);
+    updateBookmarkletToggleMenus(message.bookmarklets);
     return;
   }
 
@@ -243,6 +286,78 @@ async function setVirtualFullscreenEnabled(tabId, enabled) {
   }
 }
 
+function updateBookmarkletToggleMenus(states = {}) {
+  Object.entries(states).forEach(([bookmarkletId, active]) => {
+    updateBookmarkletToggleMenu(bookmarkletId, active);
+  });
+}
+
+function updateBookmarkletToggleMenu(bookmarkletId, active) {
+  chrome.contextMenus
+    .update(getBookmarkletMenuId(bookmarkletId), { checked: Boolean(active) })
+    .catch(() => {});
+}
+
+function updateDesignModeMenu(enabled) {
+  chrome.contextMenus
+    .update(MENU_IDS.DESIGN_MODE, { checked: Boolean(enabled) })
+    .catch(() => {});
+}
+
+// 우클릭한 프레임(iframe 포함)의 designMode를 토글하고 메뉴 체크 상태를 맞춥니다.
+async function toggleDesignMode(tabId, frameId) {
+  const target = { tabId };
+  if (frameId) target.frameIds = [frameId];
+
+  try {
+    const [result] = await chrome.scripting.executeScript({
+      target,
+      func: () => {
+        document.designMode = document.designMode === "on" ? "off" : "on";
+        return document.designMode === "on";
+      },
+    });
+    updateDesignModeMenu(result?.result);
+  } catch (error) {
+    console.warn("[background] designMode toggle failed", error);
+  }
+}
+
+function updatePageUnblockMenu(enabled) {
+  chrome.contextMenus
+    .update(MINTOOL_UNBLOCK_CONFIG.menuId, { checked: Boolean(enabled) })
+    .catch(() => {});
+}
+
+// 우클릭한 프레임에 unblock style을 넣거나 빼서 차단 해제를 토글합니다.
+// MAIN world 스크립트(services/unblock/content-main.js)가 이 style 존재 여부를 봅니다.
+async function togglePageUnblock(tabId, frameId) {
+  const target = { tabId };
+  if (frameId) target.frameIds = [frameId];
+
+  try {
+    const [result] = await chrome.scripting.executeScript({
+      target,
+      args: [MINTOOL_UNBLOCK_CONFIG.styleId, MINTOOL_UNBLOCK_CONFIG.styleText],
+      func: (styleId, styleText) => {
+        const existing = document.getElementById(styleId);
+        if (existing) {
+          existing.remove();
+          return false;
+        }
+        const style = document.createElement("style");
+        style.id = styleId;
+        style.textContent = styleText;
+        (document.head || document.documentElement).appendChild(style);
+        return true;
+      },
+    });
+    updatePageUnblockMenu(result?.result);
+  } catch (error) {
+    console.warn("[background] page unblock toggle failed", error);
+  }
+}
+
 async function resolveTopChildFrameUrl(tabId, frameId) {
   if (!frameId) return null;
 
@@ -288,21 +403,33 @@ async function runBookmarklet(tab, bookmarklet, frameId) {
       target,
       files: [
         "utils/content-isolated/popup.global.js",
+        "services/bookmarklets/toggle-state.global.js",
         "services/bookmarklets/view-grid.global.js",
         "services/bookmarklets/registry.global.js",
       ],
     });
-    await chrome.scripting.executeScript({
+    const [result] = await chrome.scripting.executeScript({
       target,
       args: [bookmarklet.id],
       func: function runBookmarkletById(bookmarkletId) {
         const bookmarklet = MINTOOL_BOOKMARKLETS.find(
           (item) => item.id === bookmarkletId,
         );
+        if (!bookmarklet) return null;
+        if (!bookmarklet.toggle) {
+          bookmarklet.run();
+          return null;
+        }
 
-        if (bookmarklet) bookmarklet.run();
+        const isActive = MINTOOL_BOOKMARKLET_TOGGLE_STATES[bookmarkletId];
+        if (isActive()) bookmarklet.clear();
+        else bookmarklet.run();
+        return isActive();
       },
     });
+    if (bookmarklet.toggle) {
+      updateBookmarkletToggleMenu(bookmarklet.id, result?.result);
+    }
   } catch (error) {
     console.warn("[background] bookmarklet execution failed", error);
   }

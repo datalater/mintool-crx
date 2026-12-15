@@ -156,7 +156,7 @@
   }
 
   function updateUndoMenu(description) {
-    chrome.runtime.sendMessage({
+    sendRuntimeMessageSafely({
       type: "UPDATE_UNDO_MENU",
       description: description,
     });

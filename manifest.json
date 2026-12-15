@@ -53,10 +53,23 @@
     },
     {
       "js": [
+        "configs/unblock.global.js",
+        "services/unblock/content-main.js"
+      ],
+      "matches": [
+        "<all_urls>"
+      ],
+      "world": "MAIN",
+      "run_at": "document_start",
+      "all_frames": true
+    },
+    {
+      "js": [
         "utils/content-isolated/feature-guard.global.js",
         "utils/content-isolated/global.global.js",
         "utils/content-isolated/components.global.js",
         "utils/content-isolated/log.global.js",
+        "utils/content-isolated/runtime-message.global.js",
         "utils/content-isolated/wait-for-element.global.js",
         "utils/content-isolated/dom.global.js",
         "utils/vendor/toastify.js",
@@ -82,7 +95,11 @@
     },
     {
       "js": [
-        "utils/content-isolated/iframe-contextmenu-reporter.global.js"
+        "utils/content-isolated/runtime-message.global.js",
+        "utils/content-isolated/iframe-contextmenu-reporter.global.js",
+        "services/bookmarklets/toggle-state.global.js",
+        "configs/unblock.global.js",
+        "services/context-menu-state/content-isolated.js"
       ],
       "matches": [
         "<all_urls>"
