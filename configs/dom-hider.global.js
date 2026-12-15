@@ -10,7 +10,11 @@ mintoolDomHider.config = Object.freeze({
   markersHostId: "mintool-hide-markers",
   markerSize: 28,
   panelWidth: 320,
-  previewOpacity: 0.45,
+  // 미리보기 색: DevTools inspector처럼 후보는 주황(margin 색), 지금 고르는 범위는 파랑(content 색)
+  previewColors: Object.freeze({
+    candidate: Object.freeze({ fill: "rgba(246, 178, 107, 0.55)", border: "#e8913a", label: "#b35900" }),
+    current: Object.freeze({ fill: "rgba(111, 168, 220, 0.55)", border: "#4a8fd4", label: "#1f5fa8" }),
+  }),
   viewportMargin: 8,
   tooltipGap: 6,
   messageType: "mintool:dom-hide-rules",

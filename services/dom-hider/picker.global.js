@@ -1,91 +1,88 @@
 (() => {
   const api = mintoolDomHider;
-  api.startPicker = ({ onClose, onSaved, rules, storageSnapshot }) => {
-    const ui = api.createPickerUi();
-    const previewLayer = api.createPreviewLayer(ui.root);
+  // DOM 편집 모드 패널의 "DOM 항상 숨기기" 탭 동작입니다. 패널 껍데기(shell)와 선택 엔진(picker)은
+  // 탭이 함께 쓰므로 밖에서 받고, 이 탭은 후보 초안·미리보기·저장만 맡습니다.
+  // 다른 탭으로 바꿔도 초안은 남고, 패널을 닫으면(취소) 버려집니다.
+  api.startPicker = ({ shell, picker, requestClose, onSaved, onActiveChange, rules, storageSnapshot }) => {
+    const ui = api.createPickerUi(shell);
+    const previewLayer = api.createPreviewLayer(shell.root);
     const events = new AbortController();
-    const originalFocus = document.activeElement;
     const startUrl = location.href;
     const expected = api.contextRules(rules, startUrl).map((rule) => ({ ...rule }));
     let candidates = expected.map((rule, index) => ({ ...rule, number: index + 1 }));
     let nextNumber = candidates.length + 1;
     let activeId = null;
-    let target = null;
     let options = [];
     let optionIndex = 0;
-    let innerTargets = [];
-    let pendingFrame = null;
-    let pointer = null;
-    let closed = false;
     let saving = false;
-    let frozen = false;
+    let active = false;
 
-    listen(ui.shield, "pointermove", (event) => {
-      if (saving || frozen || ui.isDragging()) return;
-      pointer = { x: event.clientX, y: event.clientY };
-      if (pendingFrame === null) pendingFrame = requestAnimationFrame(pickAtPointer);
-    });
-    listen(ui.shield, "click", (event) => {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-      if (pendingFrame !== null) { cancelAnimationFrame(pendingFrame); pendingFrame = null; pickAtPointer(); }
-      addCandidate();
-    });
-    for (const type of ["pointerdown", "pointerup", "click", "dblclick", "auxclick", "contextmenu"]) {
-      listen(ui.host, type, (event) => { event.stopPropagation(); });
-    }
     listen(ui.get("match"), "change", () => { optionIndex = Number(ui.get("match").value); render(); });
     listen(ui.get("scope"), "change", () => {
       candidates.filter((rule) => !expected.some((original) => original.id === rule.id))
         .forEach((rule) => { rule.page = ui.get("scope").value === "site" ? null : api.pageKey(startUrl); });
       renderRows(); render();
     });
-    listen(ui.get("parent"), "click", selectParent);
-    listen(ui.get("child"), "click", selectChild);
+    listen(ui.get("parent"), "click", picker.selectParent);
+    listen(ui.get("child"), "click", picker.selectChild);
+    listen(ui.get("prev"), "click", () => picker.selectSibling(-1));
+    listen(ui.get("next"), "click", () => picker.selectSibling(1));
     listen(ui.get("add"), "click", addCandidate);
     listen(ui.get("lock"), "click", toggleFreeze);
-    listen(ui.get("cancel"), "click", close);
-    listen(ui.get("close"), "click", close);
+    listen(ui.get("cancel"), "click", requestClose);
     listen(ui.get("save"), "click", save);
-    listen(window, "scroll", positionOutline, { capture: true, passive: true });
-    listen(window, "resize", positionOutline);
-    listen(window, "keydown", (event) => {
-      if (saving) return;
-      if (event.key === "Escape") { event.preventDefault(); event.stopImmediatePropagation(); close(); return; }
-      if (event.key === "F2") { event.preventDefault(); event.stopImmediatePropagation(); toggleFreeze(); }
-      const inControl = [ui.root.activeElement, ...event.composedPath()].some((node) =>
-        node instanceof HTMLSelectElement || node instanceof HTMLInputElement || node instanceof HTMLTextAreaElement);
-      if (!inControl && ["ArrowUp", "ArrowDown"].includes(event.key)) {
-        event.preventDefault(); event.stopImmediatePropagation();
-        event.key === "ArrowUp" ? selectParent() : selectChild();
-      }
-    }, { capture: true });
     ui.showStorage(storageSnapshot);
-    ui.shield.focus();
-    renderRows(); render();
-    return { close, updateStorage: ui.showStorage };
+    renderRows();
+
+    return {
+      isBusy: () => saving,
+      hasDraft: () => api.ruleSnapshot(candidates) !== api.ruleSnapshot(expected),
+      activate, deactivate, handleKey, onShieldClick,
+      onTargetChange: select, showFrozen: ui.showFrozen, status: ui.status,
+      updateStorage: ui.showStorage, destroy,
+    };
 
     function listen(element, type, handler, extra = {}) {
       element.addEventListener(type, handler, { ...extra, signal: events.signal });
     }
 
-    function pickAtPointer() {
-      pendingFrame = null;
-      if (!pointer || closed || saving || ui.isDragging()) return;
-      // The shield intercepts iframe clicks; only our UI needs to move out of the hit-test.
-      ui.host.style.display = "none";
-      try {
-        let element = document.elementFromPoint(pointer.x, pointer.y);
-        while (element && !(element instanceof HTMLElement)) element = element.parentElement;
-        if (element !== target) { innerTargets = []; select(element); }
-      } finally {
-        ui.host.style.removeProperty("display");
-      }
+    function activate() {
+      active = true;
+      onActiveChange(true);
+      select(picker.target);
+      renderRows();
     }
 
-    function select(element) {
-      target = api.selectable(element) ? element : null;
-      ui.outline.textContent = "";
+    function deactivate() {
+      active = false;
+      previewLayer.set([]);
+      shell.setOutlineBadge("");
+      onActiveChange(false);
+    }
+
+    // 고정된 대상 안을 클릭하면 그 대상(↑로 넓힌 범위 포함)을 추가하고,
+    // 바깥을 클릭하면 고정을 풀고 클릭한 요소를 추가합니다.
+    function onShieldClick(event) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (!picker.frozen) picker.flushPointer();
+      else if (!picker.target?.contains(picker.elementAt(event.clientX, event.clientY))) {
+        picker.setFrozen(false);
+        picker.pickAt(event.clientX, event.clientY);
+      }
+      addCandidate();
+    }
+
+    function handleKey(event) {
+      if (saving) return false;
+      const handled = picker.handleKey(event, { inControl: isEventInFormControl(event, shell.root) });
+      if (handled && event.key === "F2") ui.status(picker.frozen ? "대상 고정됨" : "마우스로 대상 선택");
+      return handled;
+    }
+
+    function select(target) {
+      shell.setOutlineBadge("");
+      ui.showElement(target);
       options = target ? api.selectionOptions(target) : [];
       optionIndex = options.length > 1 ? 1 : 0;
       ui.showOptions(options, optionIndex);
@@ -93,45 +90,23 @@
     }
 
     function toggleFreeze() {
-      setFrozen(!frozen);
-      ui.status(frozen ? "대상 고정됨" : "마우스로 대상 선택");
-    }
-
-    function setFrozen(value) {
-      frozen = value;
-      ui.get("lock").textContent = value ? "고정됨" : "고정";
-      ui.get("lock").title = value ? "고정 해제 (F2)" : "대상 고정 (F2)";
-      ui.get("lock").setAttribute("aria-pressed", String(value));
-    }
-
-    function selectParent() {
-      if (!target || !api.selectable(target.parentElement)) return;
-      innerTargets.push(target); select(target.parentElement);
-    }
-
-    function selectChild() {
-      const child = innerTargets.pop();
-      if (child?.isConnected) select(child);
+      picker.toggleFreeze();
+      ui.status(picker.frozen ? "대상 고정됨" : "마우스로 대상 선택");
     }
 
     function render() {
+      if (!active) return;
       const preview = options[optionIndex]?.selector;
       previewLayer.set([...candidates.filter((rule) => rule.enabled), ...(preview ? [{ selector: preview }] : [])]);
       ui.showCurrent(options[optionIndex]);
-      ui.get("parent").disabled = !target || !api.selectable(target.parentElement);
-      ui.get("child").disabled = !innerTargets.length;
+      ui.get("parent").disabled = !picker.canSelectParent();
+      ui.get("child").disabled = !picker.canSelectChild();
+      ui.get("prev").disabled = !picker.canSelectSibling(-1);
+      ui.get("next").disabled = !picker.canSelectSibling(1);
       ui.get("match").disabled = saving || !options.length;
       ui.get("add").disabled = saving || !options.length;
       ui.setDirty(api.ruleSnapshot(candidates) !== api.ruleSnapshot(expected), saving);
-      positionOutline();
-    }
-
-    function positionOutline() {
-      ui.outline.hidden = !target?.isConnected;
-      if (ui.outline.hidden) return;
-      const rect = target.getBoundingClientRect();
-      ui.outline.hidden = !rect.width || !rect.height;
-      Object.assign(ui.outline.style, { left: `${rect.left}px`, top: `${rect.top}px`, width: `${rect.width}px`, height: `${rect.height}px` });
+      picker.position();
     }
 
     function renderRows() {
@@ -148,7 +123,7 @@
         matches.every((element) => (api.resolveSelector(rule.selector) || []).some((other) => other === element || other.contains(element)))));
       if (existing) {
         activeId = existing.id; renderRows();
-        ui.outline.textContent = `#${existing.number}`;
+        shell.setOutlineBadge(`#${existing.number}`);
         ui.status(`#${existing.number}에 이미 포함됨`); return;
       }
       const rule = {
@@ -158,13 +133,13 @@
       };
       candidates.push(rule); activeId = rule.id;
       renderRows(); render();
-      ui.outline.textContent = `#${rule.number}`;
+      shell.setOutlineBadge(`#${rule.number}`);
       ui.status(`#${rule.number} 추가 · ${matches.length}개`);
     }
 
     function clearHover() {
-      target = null; options = []; innerTargets = [];
-      ui.showOptions([], 0); ui.outline.textContent = "";
+      picker.clear(); options = [];
+      ui.showOptions([], 0); ui.showElement(null); shell.setOutlineBadge("");
     }
 
     function removeCandidate(id) {
@@ -186,11 +161,12 @@
     function locateCandidate(id) {
       const rule = candidates.find((item) => item.id === id);
       const matches = api.resolveSelector(rule.selector) || [];
-      activeId = id; clearHover(); setFrozen(true);
-      target = matches.find((element) => { const r = element.getBoundingClientRect(); return r.width && r.height; }) || null;
+      activeId = id; clearHover(); picker.setFrozen(true);
+      const target = matches.find((element) => { const r = element.getBoundingClientRect(); return r.width && r.height; }) || null;
       target?.scrollIntoView({ block: "center", behavior: "auto" });
+      picker.setTarget(target); ui.showElement(target);
       renderRows(); render();
-      ui.outline.textContent = `#${rule.number}`;
+      shell.setOutlineBadge(`#${rule.number}`);
       ui.status(target ? `#${rule.number} 위치 · ${matches.length}개 중 첫 영역` : `#${rule.number}: 표시할 영역 없음`);
     }
 
@@ -209,21 +185,18 @@
         });
         if (!response?.ok) throw new Error(response?.error || "저장 응답이 없습니다.");
         saved = true;
-        await onSaved(); close();
+        await onSaved(); requestClose();
       } catch (error) {
-        if (saved) { close(); console.warn("[MinTool] 저장은 완료됐습니다. 재적용하려면 새로고침하세요.", error); return; }
+        if (saved) { requestClose(); console.warn("[MinTool] 저장은 완료됐습니다. 재적용하려면 새로고침하세요.", error); return; }
         saving = false; ui.busy(false); renderRows(); render();
         ui.status(`저장하지 못했습니다: ${error.message}`, { error: true });
       }
     }
 
-    function close() {
-      if (closed) return;
-      closed = true; events.abort();
-      if (pendingFrame !== null) cancelAnimationFrame(pendingFrame);
-      previewLayer.remove(); ui.remove();
-      if (originalFocus?.isConnected) originalFocus.focus({ preventScroll: true });
-      onClose();
+    function destroy() {
+      events.abort();
+      previewLayer.remove();
+      ui.remove();
     }
   };
 })();

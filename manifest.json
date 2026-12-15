@@ -76,10 +76,14 @@
         "utils/content-isolated/resettable.global.js",
         "services/virtual-fullscreen/content-isolated.js",
         "utils/content-isolated/draggable.global.js",
+        "utils/content-isolated/target-picker.global.js",
         "services/dom-tools/content-isolated/style-editor.js",
-        "services/dom-tools/content-isolated/eraser.js",
-        "services/dom-tools/content-isolated/coverer.js",
         "configs/dom-hider.global.js",
+        "configs/dom-editor.global.js",
+        "services/dom-editor/shell.global.js",
+        "services/dom-editor/history.global.js",
+        "services/dom-editor/edit-view-ui.global.js",
+        "services/dom-editor/edit-view.global.js",
         "services/dom-hider/rules.global.js",
         "services/dom-hider/selector.global.js",
         "services/dom-hider/engine.global.js",
@@ -88,6 +92,7 @@
         "services/dom-hider/preview.global.js",
         "services/dom-hider/picker.global.js",
         "services/dom-hider/content-isolated.js",
+        "services/dom-editor/content-isolated.js",
         "utils/vendor/vue-min.js"
       ],
       "matches": [
@@ -97,7 +102,6 @@
     {
       "js": [
         "utils/content-isolated/runtime-message.global.js",
-        "utils/content-isolated/iframe-contextmenu-reporter.global.js",
         "services/bookmarklets/toggle-state.global.js",
         "configs/unblock.global.js",
         "utils/content-isolated/resettable.global.js",

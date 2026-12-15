@@ -54,8 +54,17 @@ services/
       - 탭에 동적으로 주입되어 run()도 실행된다.
       - top-level에서는 document/window/NodeFilter를 쓰지 않는다.
 
-  dom-tools/content-isolated/
-    - DOM 제거, DOM 스타일 편집처럼 extension 메시지와 페이지 DOM을 함께 쓰는 기능이다.
+  dom-editor/
+    - DOM 편집 모드. 패널 하나(shell)의 제목 selectbox로 두 탭을 전환한다.
+      선택 엔진(utils/content-isolated/target-picker.global.js)과 대상 테두리를 두 탭이 함께 쓴다.
+    - "DOM 편집" 탭(일시): 고른 요소를 이번만 제거·숨기거나 스타일 편집기를 연다.
+
+  dom-hider/
+    - "DOM 항상 숨기기" 탭(영속): 고른 영역을 규칙으로 저장해 다음 방문에도 숨긴다.
+      저장 규칙 적용은 패널과 상관없이 항상 이 폴더가 한다.
+
+  dom-tools/content-isolated/style-editor.js
+    - DOM 편집 탭에서 여는 스타일 편집기다. "← DOM 편집 모드"로 패널에 돌아온다.
 
   virtual-fullscreen/
     content-isolated.js
@@ -145,7 +154,7 @@ manifest content script는 `matches에 맞는 페이지가 열리고 → js 배�
   "js": [
     "utils/content-isolated/feature-guard.global.js",
     "utils/content-isolated/components.global.js",
-    "services/dom-tools/content-isolated/eraser.js",
+    "services/dom-editor/content-isolated.js",
   ],
 }
 ```
@@ -209,7 +218,7 @@ registerMintoolResettable({
 });
 ```
 
-등록 함수는 `utils/content-isolated/resettable.global.js`에 있고, background 쪽은 `services/reset/background.global.js`가 담당한다. DOM 가리기와 숨기기 모드 저장 규칙처럼 사용자가 유지하려는 설정은 등록하지 않는다.
+등록 함수는 `utils/content-isolated/resettable.global.js`에 있고, background 쪽은 `services/reset/background.global.js`가 담당한다. DOM 항상 숨기기 저장 규칙처럼 사용자가 유지하려는 설정은 등록하지 않는다.
 
 ## 릴리스
 

@@ -6,11 +6,13 @@
     layer.className = "preview-layer";
     layer.setAttribute("aria-hidden", "true");
     const style = document.createElement("style");
+    const { candidate, current } = api.config.previewColors;
     style.textContent = `
       .preview-veil { position:fixed;pointer-events:none;box-sizing:border-box;overflow:hidden;
-        background:rgba(255,255,255,${api.config.previewOpacity});border:1px solid #8192b34d; }
-      .preview-label { position:absolute;left:0;top:0;padding:0 3px;background:#ffffffe8;
-        color:#536a98;font:600 10px/15px system-ui,sans-serif; }
+        background:${current.fill};border:1px solid ${current.border}; }
+      .preview-veil[data-candidate=true] { background:${candidate.fill};border-color:${candidate.border}; }
+      .preview-label { position:absolute;left:0;top:0;padding:0 4px;background:#fffffff0;
+        color:${candidate.label};font:600 10px/15px system-ui,sans-serif;border-bottom-right-radius:3px; }
     `;
     layer.append(style);
     root.insertBefore(layer, root.querySelector(".outline"));
@@ -74,6 +76,8 @@
         }
         const entry = boxes.get(element);
         entry.box.dataset.selector = rule.selector;
+        // 번호가 있으면 후보(주황), 없으면 지금 고르는 범위(파랑)입니다.
+        entry.box.dataset.candidate = String(!!rule.number);
         entry.label.textContent = rule.number ? `#${rule.number}` : "";
         entry.label.hidden = !rule.number;
       }

@@ -1,6 +1,6 @@
 // "모두 초기화" 메뉴: 탭 안의 모든 프레임에서 MinTool로 켠 것을 끕니다. (service worker)
 // 우클릭 시 각 프레임이 보고한 요약을 탭/프레임별로 모아 메뉴 이름에 표시합니다.
-// DOM 가리기와 숨기기 모드 저장 규칙은 사용자가 유지하려는 설정이라 대상이 아닙니다.
+// DOM 항상 숨기기의 저장 규칙은 사용자가 유지하려는 설정이라 대상이 아닙니다.
 var MINTOOL_RESET_CONFIG = Object.freeze({
   menuId: "reset-all",
   baseTitle: "모두 초기화",

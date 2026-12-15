@@ -115,14 +115,21 @@
     const probe = document.createElement("div");
     probe.setAttribute("style", styleText || "");
     probe.style.removeProperty("box-shadow");
-    return probe.getAttribute("style") || "";
+    return probe.style.cssText;
   }
 
+  /** 브라우저가 style 문자열을 다시 쓰면 세미콜론 등 형식이 바뀌므로, 같은 방식으로 정규화해 비교합니다. */
   function isStyleEdited(el, originalInline) {
     const current = el.getAttribute("style") || "";
     const hasGlow = "mintoolHighlightBoxShadow" in el.dataset || "mintoolHoverBoxShadow" in el.dataset;
-    if (!hasGlow) return current !== originalInline;
-    return getStyleWithoutGlow(current) !== getStyleWithoutGlow(originalInline);
+    if (hasGlow) return getStyleWithoutGlow(current) !== getStyleWithoutGlow(originalInline);
+    return normalizeStyle(current) !== normalizeStyle(originalInline);
+  }
+
+  function normalizeStyle(styleText) {
+    const probe = document.createElement("div");
+    probe.setAttribute("style", styleText || "");
+    return probe.style.cssText;
   }
 
   function getStyleEditSummary() {
@@ -145,7 +152,9 @@
 
   registerMintoolResettable({ getSummary: getStyleEditSummary, reset: resetAllStyleEdits });
 
-  function openStyleEditor(element) {
+  /** onBack이 있으면 헤더에 돌아가기 버튼을 두고, 누르면 현재 요소를 넘겨 호출합니다. (DOM 편집 모드로 복귀)
+   *  onClose는 "닫기" 버튼으로 닫을 때만 호출합니다. */
+  function openStyleEditor(element, { onBack, onClose, backLabel = "← 돌아가기" } = {}) {
     if (!element || !element.getBoundingClientRect) return;
 
     closePanel();
@@ -200,6 +209,11 @@
       "display:flex; align-items:center; justify-content:space-between; gap:12px; font-weight:600; padding:12px 16px; border-bottom:1px solid #444; cursor:grab; user-select:none;";
     const headerTitle = document.createElement("span");
     headerTitle.textContent = "DOM 스타일 편집";
+    if (typeof onBack === "function") {
+      header.appendChild(createBackButton(onBack, backLabel));
+      // 좁은 헤더에서 제목이 잘리므로, 돌아가기 버튼이 있으면 제목은 숨깁니다.
+      headerTitle.hidden = true;
+    }
     header.appendChild(headerTitle);
     const headerRight = document.createElement("div");
     headerRight.setAttribute("data-no-drag", "");
@@ -225,11 +239,27 @@
     customCheckboxLabel.htmlFor = customCheckbox.id;
     customCheckboxLabel.textContent = "custom style 적용";
     customCheckboxLabel.style.cssText = "cursor:pointer; color:#e6e6e6; font-size:12px; font-weight:normal; white-space:nowrap;";
+    function createBackButton(handler, label) {
+      const backBtn = document.createElement("button");
+      backBtn.textContent = label;
+      backBtn.setAttribute("data-no-drag", "");
+      backBtn.style.cssText =
+        "padding:4px 10px; background:#2f3b57; color:#e6e6e6; border:none; border-radius:4px; cursor:pointer; font-size:12px; flex-shrink:0; white-space:nowrap;";
+      backBtn.onclick = () => {
+        const current = state.element;
+        closePanel();
+        handler(current);
+      };
+      return backBtn;
+    }
     const closeBtn = document.createElement("button");
     closeBtn.textContent = "닫기";
     closeBtn.style.cssText =
       "padding:4px 10px; background:#444; color:#e6e6e6; border:none; border-radius:4px; cursor:pointer; font-size:12px;";
-    closeBtn.onclick = closePanel;
+    closeBtn.onclick = () => {
+      closePanel();
+      if (typeof onClose === "function") onClose();
+    };
     const restoreBtn = document.createElement("button");
     restoreBtn.textContent = "복원";
     restoreBtn.style.cssText =

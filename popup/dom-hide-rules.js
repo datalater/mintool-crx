@@ -93,7 +93,7 @@
       // The dot represents configured rules for this URL, not a count of hidden DOM nodes.
       const count = featureEnabled ? api.rulesForUrl(rules, url).length : 0;
       setIndicator(count > 0, !featureEnabled
-        ? "DOM 숨김 규칙 기능이 꺼져 있습니다. 설정에서 켜주세요."
+        ? "DOM 항상 숨기기 기능이 꺼져 있습니다. 설정에서 켜주세요."
         : count ? `이 페이지에 활성 규칙 ${count}개 (설정 기준)` : "이 페이지에 활성 규칙 없음");
       ready = true; updateControls();
       return true;
