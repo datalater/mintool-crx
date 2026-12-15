@@ -51,6 +51,11 @@
     }
   });
 
+  registerMintoolResettable({
+    getSummary: () => (state.enabled ? "창 내부 전체화면" : null),
+    reset: () => applyEnabled(false, { source: "reset", silent: false }),
+  });
+
   function dispatchSetEnabled(enabled, source = "bridge") {
     window.dispatchEvent(
       new CustomEvent(EVENT_SET_ENABLED, {

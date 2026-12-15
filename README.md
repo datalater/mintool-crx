@@ -198,6 +198,19 @@ await chrome.scripting.executeScript({
 
 `run()` 안에서는 `document`를 사용할 수 있지만, registry 파일의 top-level에서는 사용할 수 없다. Popup처럼 여러 북마클릿이 재사용하는 DOM 유틸은 `utils/content-isolated/popup.global.js`에 추가하고 `MINTOOL_CONTENT_POPUP.show(...)`처럼 호출한다.
 
+## 모두 초기화 대상 추가 방법
+
+우클릭 메뉴의 `모두 초기화`는 `각 프레임의 기능이 registerMintoolResettable()로 등록하고 → 우클릭 시 getSummary() 결과가 메뉴 이름에 표시되고 → 클릭하면 모든 프레임에서 reset()이 실행된다.`
+
+```js
+registerMintoolResettable({
+  getSummary: () => (isOn() ? "내 기능" : null),
+  reset: () => turnOff(),
+});
+```
+
+등록 함수는 `utils/content-isolated/resettable.global.js`에 있고, background 쪽은 `services/reset/background.global.js`가 담당한다. DOM 가리기와 숨기기 모드 저장 규칙처럼 사용자가 유지하려는 설정은 등록하지 않는다.
+
 ## 릴리스
 
 버전 bump → `CHANGELOG.md` → 커밋 → `vX.Y.Z` 태그 → push 는 `scripts/release.sh`로 한다.

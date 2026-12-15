@@ -5,6 +5,7 @@ importScripts(
   "services/cors-bypass/rules.global.js",
   "configs/dom-hider.global.js",
   "configs/unblock.global.js",
+  "services/reset/background.global.js",
   "services/dom-hider/rules.global.js",
   "services/dom-hider/storage.background.js",
 );
@@ -18,7 +19,6 @@ const MENU_IDS = {
   EDIT_STYLE: "edit-style",
   VIRTUAL_FULLSCREEN: "virtual-fullscreen",
   DESIGN_MODE: "design-mode",
-  UNDO_DOM: "undo-dom",
 };
 
 const VIRTUAL_FULLSCREEN_ACTIONS = {
@@ -119,19 +119,12 @@ chrome.runtime.onInstalled.addListener(() => {
     documentUrlPatterns: ["http://*/*", "https://*/*", "file:///*"],
   });
 
-  chrome.contextMenus.create({
-    id: MENU_IDS.UNDO_DOM,
-    parentId: MENU_IDS.PARENT,
-    title: "복원하기 (없음)",
-    contexts: ["all"],
-    enabled: false,
-  });
+  createResetMenu(MENU_IDS.PARENT);
 });
 
 const MENU_FEATURE_MAP = {
   [MENU_IDS.REMOVE_DOM]: "domEraser",
   [MENU_IDS.HIDE_DOM]: "domEraser",
-  [MENU_IDS.UNDO_DOM]: "domEraser",
   [MENU_IDS.COVER_DOM]: "domCoverer",
   [MENU_IDS.EDIT_STYLE]: "domStyleEditor",
   [MENU_IDS.VIRTUAL_FULLSCREEN]: "virtualFullscreen",
@@ -152,17 +145,18 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
     return;
   }
 
+  if (info.menuItemId === MINTOOL_RESET_CONFIG.menuId) {
+    await resetAllInTab(tab.id);
+    return;
+  }
+
   const featureKey = MENU_FEATURE_MAP[info.menuItemId];
   if (featureKey) {
     const { features = {} } = await chrome.storage.sync.get("features");
     if (features[featureKey] === false) return;
   }
 
-  if (
-    [MENU_IDS.REMOVE_DOM, MENU_IDS.HIDE_DOM, MENU_IDS.UNDO_DOM].includes(
-      info.menuItemId,
-    )
-  ) {
+  if ([MENU_IDS.REMOVE_DOM, MENU_IDS.HIDE_DOM].includes(info.menuItemId)) {
     const action = info.menuItemId.replace("-dom", "");
     const frameUrl = await resolveTopChildFrameUrl(tab.id, info.frameId);
     chrome.tabs.sendMessage(tab.id, { action, frameUrl });
@@ -223,20 +217,11 @@ syncCorsBypassFromStorage().catch((error) => {
 });
 
 chrome.runtime.onMessage.addListener((message, sender) => {
-  if (message.type === "UPDATE_UNDO_MENU") {
-    chrome.contextMenus.update(MENU_IDS.UNDO_DOM, {
-      title: message.description
-        ? `복원하기 (${message.description})`
-        : "복원하기 (없음)",
-      enabled: !!message.description,
-    });
-    return;
-  }
-
   if (message.type === "CONTEXT_MENU_STATE") {
     updateDesignModeMenu(message.designMode);
     updatePageUnblockMenu(message.pageUnblock);
     updateBookmarkletToggleMenus(message.bookmarklets);
+    recordResetSummary(sender, message.resetSummary);
     return;
   }
 

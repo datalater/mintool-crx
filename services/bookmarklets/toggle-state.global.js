@@ -12,3 +12,17 @@ var MINTOOL_BOOKMARKLET_TOGGLE_STATES = Object.freeze({
     );
   },
 });
+
+// 토글 메뉴는 아니지만 "모두 초기화" 대상인 북마클릿입니다.
+// 켜져 있으면 clearId 북마클릿의 run()으로 끕니다.
+var MINTOOL_BOOKMARKLET_RESET_ONLY_STATES = Object.freeze({
+  "view-grid": {
+    clearId: "view-grid-clear",
+    isActive: function isViewGridActive() {
+      return Boolean(
+        document.getElementById("mintool-view-grid-style") ||
+          document.querySelector("[data-mintool-view-grid-panel]"),
+      );
+    },
+  },
+});

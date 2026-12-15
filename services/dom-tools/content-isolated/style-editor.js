@@ -110,6 +110,41 @@
     if (panel) panel.remove();
   }
 
+  /** 편집 표시용 glow(box-shadow)는 빼고 inline style을 비교합니다. */
+  function getStyleWithoutGlow(styleText) {
+    const probe = document.createElement("div");
+    probe.setAttribute("style", styleText || "");
+    probe.style.removeProperty("box-shadow");
+    return probe.getAttribute("style") || "";
+  }
+
+  function isStyleEdited(el, originalInline) {
+    const current = el.getAttribute("style") || "";
+    const hasGlow = "mintoolHighlightBoxShadow" in el.dataset || "mintoolHoverBoxShadow" in el.dataset;
+    if (!hasGlow) return current !== originalInline;
+    return getStyleWithoutGlow(current) !== getStyleWithoutGlow(originalInline);
+  }
+
+  function getStyleEditSummary() {
+    let count = 0;
+    originalInlineStyleMap.forEach((originalInline, el) => {
+      if (isStyleEdited(el, originalInline)) count += 1;
+    });
+    return count > 0 ? `스타일 편집 ${count}개` : null;
+  }
+
+  function resetAllStyleEdits() {
+    closePanel();
+    originalInlineStyleMap.forEach((originalInline, el) => {
+      if (originalInline) el.setAttribute("style", originalInline);
+      else el.removeAttribute("style");
+    });
+    originalInlineStyleMap.clear();
+    appliedCustomPropsMap.clear();
+  }
+
+  registerMintoolResettable({ getSummary: getStyleEditSummary, reset: resetAllStyleEdits });
+
   function openStyleEditor(element) {
     if (!element || !element.getBoundingClientRect) return;
 

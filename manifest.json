@@ -73,6 +73,7 @@
         "utils/content-isolated/wait-for-element.global.js",
         "utils/content-isolated/dom.global.js",
         "utils/vendor/toastify.js",
+        "utils/content-isolated/resettable.global.js",
         "services/virtual-fullscreen/content-isolated.js",
         "utils/content-isolated/draggable.global.js",
         "services/dom-tools/content-isolated/style-editor.js",
@@ -99,6 +100,8 @@
         "utils/content-isolated/iframe-contextmenu-reporter.global.js",
         "services/bookmarklets/toggle-state.global.js",
         "configs/unblock.global.js",
+        "utils/content-isolated/resettable.global.js",
+        "services/reset/content-isolated.js",
         "services/context-menu-state/content-isolated.js"
       ],
       "matches": [

@@ -20,8 +20,6 @@
   chrome.runtime.onMessage.addListener((message) => {
     if (message.action === "remove" || message.action === "hide") {
       performEraseAction(message);
-    } else if (message.action === "undo") {
-      undoLastAction();
     } else if (message.action === "highlight-frame") {
       highlightCrossFrameTarget(message.frameUrl);
     } else if (
@@ -125,7 +123,6 @@
       element.style.setProperty("display", "none", "important");
     }
 
-    updateUndoMenu(state.description.full);
     showToast(state);
   }
 
@@ -139,10 +136,29 @@
       state.element.style.display =
         state.originalDisplay === "none" ? "" : state.originalDisplay;
     }
-
-    const nextState = undoStack[undoStack.length - 1];
-    updateUndoMenu(nextState ? nextState.description.full : null);
   }
+
+  function undoAllActions() {
+    while (undoStack.length > 0) undoLastAction();
+  }
+
+  function countActions(action) {
+    return undoStack.filter((state) => state.action === action).length;
+  }
+
+  function formatCount(label, count) {
+    return count > 0 ? `${label} ${count}개` : null;
+  }
+
+  function getEraseSummary() {
+    const parts = [
+      formatCount("제거", countActions("remove")),
+      formatCount("숨김", countActions("hide")),
+    ].filter(Boolean);
+    return parts.length > 0 ? parts.join(", ") : null;
+  }
+
+  registerMintoolResettable({ getSummary: getEraseSummary, reset: undoAllActions });
 
   function getElementDescription(el) {
     let full = el.tagName.toLowerCase();
@@ -153,13 +169,6 @@
     }
     const short = full.length > 20 ? full.substring(0, 17) + "..." : full;
     return { short, full };
-  }
-
-  function updateUndoMenu(description) {
-    sendRuntimeMessageSafely({
-      type: "UPDATE_UNDO_MENU",
-      description: description,
-    });
   }
 
   function showToast(state) {
